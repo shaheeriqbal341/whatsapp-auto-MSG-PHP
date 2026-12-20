@@ -105,9 +105,11 @@ class TransactionController extends Controller
             ])->setStatusCode(503);
         }
 
-        // Save transaction record
+        // Save transaction record (Including employee details directly for single-table architecture)
         $this->transactionModel->addTransaction([
-            'employee_id' => $employeeId,
+            'name' => $employee['name'],
+            'role' => $employee['role'],
+            'whatsapp_number' => $employee['whatsapp_number'],
             'amount' => $amount,
             'message' => $message,
         ]);
@@ -297,14 +299,14 @@ class TransactionController extends Controller
             $amount = $txn['amount'] ?? 0;
             $totalAmount += $amount;
 
-            $sentAt = $txn['sent_at'] ?? '';
+            $sentAt = $txn['created_at'] ?? '';
             if (strpos($sentAt, $currentMonth) === 0) {
                 $thisMonthTransactions++;
                 $thisMonthAmount += $amount;
             }
 
-            if (!empty($txn['employee_id'])) {
-                $uniqueEmployees[$txn['employee_id']] = true;
+            if (!empty($txn['whatsapp_number'])) {
+                $uniqueEmployees[$txn['whatsapp_number']] = true;
             }
         }
 
@@ -364,8 +366,8 @@ class TransactionController extends Controller
 
         foreach ($transactions as $txn) {
             fputcsv($output, [
-                $txn['sent_at'] ?? '-',
-                $txn['employee_name'] ?? '-',
+                $txn['created_at'] ?? '-',
+                $txn['name'] ?? '-',
                 $txn['whatsapp_number'] ?? '-',
                 $txn['amount'] ?? 0,
                 $txn['message'] ?? '-',
@@ -406,8 +408,8 @@ class TransactionController extends Controller
         $rows = '';
         foreach ($transactions as $txn) {
             $rows .= '<tr>';
-            $rows .= '<td>' . esc($txn['sent_at'] ?? '-') . '</td>';
-            $rows .= '<td>' . esc($txn['employee_name'] ?? '-') . '</td>';
+            $rows .= '<td>' . esc($txn['created_at'] ?? '-') . '</td>';
+            $rows .= '<td>' . esc($txn['name'] ?? '-') . '</td>';
             $rows .= '<td>' . esc($txn['whatsapp_number'] ?? '-') . '</td>';
             $rows .= '<td style="text-align: right;">Rs. ' . number_format($txn['amount'] ?? 0, 0) . '</td>';
             $rows .= '<td>' . esc($txn['message'] ?? '-') . '</td>';

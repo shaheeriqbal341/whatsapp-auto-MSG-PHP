@@ -1,43 +1,41 @@
--- Allied Tajar Database Schema
--- Run this in your MySQL database (phpMyAdmin in CPanel)
+-- Allied Tajar Master Database Schema
+-- This is a single-table architecture for simplicity and easy management.
 
 CREATE DATABASE IF NOT EXISTS allied_tajar;
 USE allied_tajar;
 
--- Employees table
-CREATE TABLE IF NOT EXISTS employees (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  name VARCHAR(100) NOT NULL,
-  role VARCHAR(50) DEFAULT 'Employee',
-  whatsapp_number VARCHAR(20) NOT NULL,
-  created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
+-- The Master Table
+CREATE TABLE IF NOT EXISTS master_records (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    record_type ENUM('EMPLOYEE', 'TRANSACTION', 'SETTING') NOT NULL,
+
+    -- Employee & Transaction Fields
+    name VARCHAR(100),
+    role VARCHAR(50),
+    whatsapp_number VARCHAR(20),
+
+    -- Transaction Specific Fields
+    amount DECIMAL(10, 2),
+    message TEXT,
+
+    -- Setting Specific Fields
+    meta_key VARCHAR(100),
+    meta_value TEXT,
+
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 );
 
--- Transactions table (to track payouts)
-CREATE TABLE IF NOT EXISTS transactions (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  employee_id INT NOT NULL,
-  amount DECIMAL(10, 2) NOT NULL,
-  message TEXT,
-  sent_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-  FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE
-);
+-- Indexing for performance
+CREATE INDEX idx_record_type ON master_records(record_type);
+CREATE INDEX idx_meta_key ON master_records(meta_key);
 
--- Settings table for message templates
-CREATE TABLE IF NOT EXISTS settings (
-  id INT AUTO_INCREMENT PRIMARY KEY,
-  key VARCHAR(100) NOT NULL UNIQUE,
-  value TEXT,
-  description VARCHAR(255),
-  updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
-);
+-- Sample Data: Employees
+INSERT INTO master_records (record_type, name, role, whatsapp_number) VALUES
+('EMPLOYEE', 'Ahmed Ali', 'Manager', '3001234567'),
+('EMPLOYEE', 'Fatima Khan', 'Accountant', '3012345678'),
+('EMPLOYEE', 'Mohammad Hassan', 'Sales Executive', '3023456789');
 
--- Sample data for testing
-INSERT INTO employees (name, role, whatsapp_number) VALUES
-('Ahmed Ali', 'Manager', '3001234567'),
-('Fatima Khan', 'Accountant', '3012345678'),
-('Mohammad Hassan', 'Sales Executive', '3023456789');
-
--- Sample message template
-INSERT INTO settings (key, value) VALUES
-('whatsapp_payout_template', '*Allied Tajar Payout Alert*\n\nAssalam-o-Alaikum {{employee_name}},\n\nAap ko Rs. {{amount}} ka payout receive hua hai.\n\nDate: {{date}}\n\nShukriya,\nAllied Tajar Team');
+-- Sample Data: Settings (Message Template)
+INSERT INTO master_records (record_type, meta_key, meta_value) VALUES
+('SETTING', 'whatsapp_payout_template', '*Allied Tajar Payout Alert*\n\nAssalam-o-Alaikum {{employee_name}},\n\nAap ko Rs. {{amount}} ka payout receive hua hai.\n\nDate: {{date}}\n\nShukriya,\nAllied Tajar Team');

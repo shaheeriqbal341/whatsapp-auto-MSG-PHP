@@ -156,8 +156,8 @@ let messageTemplate = null;
 async function loadMessageTemplate() {
   try {
     const [rows] = await pool.execute(
-      'SELECT `value` FROM `settings` WHERE `key` = ?',
-      ['whatsapp_payout_template']
+      'SELECT `meta_value` as `value` FROM `master_records` WHERE `record_type` = ? AND `meta_key` = ?',
+      ['SETTING', 'whatsapp_payout_template']
     );
     if (rows.length > 0) {
       messageTemplate = rows[0].value;
@@ -238,7 +238,7 @@ async function sendWhatsAppMessage(phoneNumber, message) {
 // Get all employees
 app.get('/api/employees', async (req, res) => {
   try {
-    const [rows] = await pool.execute('SELECT id, name, role, whatsapp_number FROM employees ORDER BY id ASC');
+    const [rows] = await pool.execute('SELECT id, name, role, whatsapp_number FROM master_records WHERE record_type = "EMPLOYEE" ORDER BY id ASC');
     res.json(rows);
   } catch (error) {
     console.error('Error fetching employees:', error);
@@ -256,8 +256,8 @@ app.post('/api/employees', async (req, res) => {
     }
 
     const [result] = await pool.execute(
-      'INSERT INTO employees (name, role, whatsapp_number) VALUES (?, ?, ?)',
-      [name, role || 'Employee', whatsapp_number]
+      'INSERT INTO master_records (record_type, name, role, whatsapp_number) VALUES (?, ?, ?, ?)',
+      ['EMPLOYEE', name, role || 'Employee', whatsapp_number]
     );
 
     res.status(201).json({ id: result.insertId, name, role: role || 'Employee', whatsapp_number });
@@ -278,7 +278,7 @@ app.post('/api/send-payout', async (req, res) => {
 
     // Get employee details
     const [employees] = await pool.execute(
-      'SELECT id, name, whatsapp_number FROM employees WHERE id = ?',
+      'SELECT id, name, role, whatsapp_number FROM master_records WHERE id = ? AND record_type = "EMPLOYEE"',
       [employeeId]
     );
 
@@ -303,10 +303,10 @@ app.post('/api/send-payout', async (req, res) => {
     // Send WhatsApp message
     await sendWhatsAppMessage(employee.whatsapp_number, message);
 
-    // Save transaction record
+    // Save transaction record (Including employee details directly for single-table architecture)
     await pool.execute(
-      'INSERT INTO transactions (employee_id, amount, message) VALUES (?, ?, ?)',
-      [employeeId, amount, message]
+      'INSERT INTO master_records (record_type, name, role, whatsapp_number, amount, message) VALUES (?, ?, ?, ?, ?, ?)',
+      ['TRANSACTION', employee.name, employee.role, employee.whatsapp_number, amount, message]
     );
 
     res.json({ success: true, message: 'Payout sent successfully' });
@@ -349,8 +349,8 @@ app.post('/api/logout', async (req, res) => {
 app.get('/api/message-template', async (req, res) => {
   try {
     const [rows] = await pool.execute(
-      'SELECT `value` FROM `settings` WHERE `key` = ?',
-      ['whatsapp_payout_template']
+      'SELECT `meta_value` as `value` FROM `master_records` WHERE `record_type` = ? AND `meta_key` = ?',
+      ['SETTING', 'whatsapp_payout_template']
     );
     if (rows.length > 0) {
       res.json({ template: rows[0].value });
@@ -382,8 +382,8 @@ app.put('/api/message-template', async (req, res) => {
     }
 
     await pool.execute(
-      'UPDATE `settings` SET `value` = ? WHERE `key` = ?',
-      [template, 'whatsapp_payout_template']
+      'UPDATE `master_records` SET `meta_value` = ? WHERE `record_type` = ? AND `meta_key` = ?',
+      [template, 'SETTING', 'whatsapp_payout_template']
     );
 
     // Reload template into memory
@@ -403,42 +403,34 @@ app.get('/api/transactions', async (req, res) => {
 
     let query = `
       SELECT
-        t.id,
-        t.employee_id,
-        t.amount,
-        t.message,
-        t.sent_at,
-        e.name as employee_name,
-        e.role as employee_role,
-        e.whatsapp_number
-      FROM transactions t
-      JOIN employees e ON t.employee_id = e.id
+        id,
+        name,
+        role,
+        whatsapp_number,
+        amount,
+        message,
+        created_at
+      FROM master_records
+      WHERE record_type = "TRANSACTION"
     `;
     const params = [];
 
-    if (from || to) {
-      query += ' WHERE ';
-      const conditions = [];
+    if (from || to || search) {
       if (from) {
-        conditions.push('DATE(t.sent_at) >= ?');
+        query += ' AND DATE(created_at) >= ?';
         params.push(from);
       }
       if (to) {
-        conditions.push('DATE(t.sent_at) <= ?');
+        query += ' AND DATE(created_at) <= ?';
         params.push(to);
       }
       if (search) {
-        conditions.push('(e.name LIKE ? OR e.whatsapp_number LIKE ?)');
+        query += ' AND (name LIKE ? OR whatsapp_number LIKE ?)';
         params.push(`%${search}%`, `%${search}%`);
       }
-      query += conditions.join(' AND ');
-    } else if (search) {
-      query += ' WHERE ';
-      query += '(e.name LIKE ? OR e.whatsapp_number LIKE ?)';
-      params.push(`%${search}%`, `%${search}%`);
     }
 
-    query += ' ORDER BY t.sent_at DESC';
+    query += ' ORDER BY created_at DESC';
 
     const [rows] = await pool.execute(query, params);
     res.json(rows);
@@ -459,7 +451,7 @@ app.put('/api/employees/:id', async (req, res) => {
     }
 
     const [result] = await pool.execute(
-      'UPDATE employees SET name = ?, role = ?, whatsapp_number = ? WHERE id = ?',
+      'UPDATE master_records SET name = ?, role = ?, whatsapp_number = ? WHERE id = ? AND record_type = "EMPLOYEE"',
       [name, role || 'Employee', whatsapp_number, id]
     );
 
@@ -479,7 +471,7 @@ app.delete('/api/employees/:id', async (req, res) => {
   try {
     const { id } = req.params;
     const [result] = await pool.execute(
-      'DELETE FROM employees WHERE id = ?',
+      'DELETE FROM master_records WHERE id = ? AND record_type = "EMPLOYEE"',
       [id]
     );
 
