@@ -57,7 +57,8 @@ let isWhatsAppReady = false;
 let currentQrDataUrl = null;
 
 async function initWhatsApp() {
-  const { state, saveCreds } = await useMultiFileAuthState('./auth_info_baileys');
+  const authPath = process.env.AUTH_DIR || './auth_info_baileys';
+  const { state, saveCreds } = await useMultiFileAuthState(authPath);
   const { version, isLatest } = await fetchLatestBaileysVersion();
   console.log(`📦 Baileys version: ${version.join('.')}, isLatest: ${isLatest}`);
 
@@ -503,6 +504,7 @@ async function startServer() {
   });
 }
 
+export default app;
 startServer();
 
 // Graceful shutdown

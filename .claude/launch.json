@@ -14,13 +14,6 @@
       "runtimeArgs": ["index.js"],
       "port": 5000,
       "cwd": "C:\\Users\\Shaheer Iqbal\\OneDrive\\Desktop\\whatsapp-auto-msg\\server"
-    },
-    {
-      "name": "php-app",
-      "runtimeExecutable": "C:\\Users\\Shaheer Iqbal\\OneDrive\\Desktop\\whatsapp-auto-msg\\.claude\\php-server.cmd",
-      "runtimeArgs": [],
-      "port": 8080,
-      "cwd": "C:\\Users\\Shaheer Iqbal\\OneDrive\\Desktop\\whatsapp-auto-msg\\.claude"
     }
   ]
 }

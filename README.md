@@ -1,6 +1,6 @@
 # Allied Tajar - Employee Payout & WhatsApp Automation System
 
-A complete CodeIgniter 4 PHP application for managing employee payouts with automated WhatsApp notifications. The React.js frontend has been fully replaced with PHP views running on localhost.
+A complete full-stack application for managing employee payouts with automated WhatsApp notifications using **React + Node.js + Express + MySQL + Baileys (WhatsApp Web API)**.
 
 ## Features
 
@@ -10,22 +10,20 @@ A complete CodeIgniter 4 PHP application for managing employee payouts with auto
 - 🎨 **Allied Tajar Branding** - Official logo, colors, and website link in navbar
 - 🔄 **Real-time WhatsApp Status** - Shows connection status in navbar
 - 📊 **Transaction History** - All payouts saved in database
-- 🌙 **Theme Switching** - Light/dark mode with cookie persistence
 
 ## Tech Stack
 
 | Layer | Technology |
 |-------|------------|
-| Frontend | CodeIgniter 4 PHP (server-rendered views) |
-| Backend | Node.js + Express (WhatsApp server on port 5000) |
+| Frontend | React 19 + Vite |
+| Backend | Node.js + Express |
 | Database | MySQL |
 | WhatsApp | Baileys (@whiskeysockets/baileys) - **100% Free, No API fees** |
 
 ## Prerequisites
 
-- **PHP** 8.1+ with CodeIgniter 4
+- **Node.js** 18+ 
 - **MySQL** 8.0+ (running locally or on server)
-- **Node.js** 18+ (for WhatsApp server only)
 - **WhatsApp** on your phone (for QR code scanning)
 
 ## Quick Start
@@ -53,35 +51,34 @@ DB_NAME=allied_tajar
 
 ### 3. Install Dependencies
 
-**Backend (WhatsApp Server):**
+**Backend:**
 ```bash
 cd server
 npm install
 ```
 
-**PHP Application:**
+**Frontend:**
 ```bash
-cd ..
-php -r "copy('https://getcomposer.org/installer', 'composer-setup.php');"
-php composer-setup.php
-php -r "unlink('composer-setup.php');"
+cd client
+npm install
 ```
 
 ### 4. Run the Application
 
-**Terminal 1 - Node.js WhatsApp Server:**
+**Terminal 1 - Backend:**
 ```bash
 cd server
 npm run dev
 ```
 > First run will show a **QR code in terminal**. Scan it with your **official Allied Tajar WhatsApp number** (WhatsApp → Linked Devices → Link a Device).
 
-**Terminal 2 - PHP Development Server:**
+**Terminal 2 - Frontend:**
 ```bash
-cd ..
-php spark serve
+cd client
+npm run dev
 ```
-Open http://localhost:8080 in your browser.
+
+Open http://localhost:5173 in your browser.
 
 ## How It Works
 
@@ -122,9 +119,27 @@ transactions
 - sent_at
 ```
 
-### API Endpoints (CI4 PHP → Node.js Proxy)
+## Project Structure
 
-The CI4 PHP app proxies WhatsApp operations to the Node.js server via cURL. All Node.js endpoints are on port 5000.
+```
+whatsapp-auto-msg/
+├── server/
+│   ├── index.js           # Express + Baileys server
+│   ├── package.json
+│   ├── .env               # DB config
+│   ├── database.sql       # Schema + sample data
+│   └── auth_info_baileys/ # WhatsApp session (auto-created)
+└── client/
+    ├── src/
+    │   ├── App.jsx        # Main React component
+    │   ├── index.css      # All styles (Allied Tajar theme)
+    │   └── main.jsx
+    ├── index.html
+    ├── package.json
+    └── vite.config.js
+```
+
+## API Endpoints
 
 | Method | Endpoint | Description |
 |--------|----------|-------------|
@@ -132,32 +147,15 @@ The CI4 PHP app proxies WhatsApp operations to the Node.js server via cURL. All 
 | POST | `/api/employees` | Add new employee |
 | POST | `/api/send-payout` | Send payout + WhatsApp message |
 | GET | `/api/whatsapp-status` | Check WhatsApp connection |
-| GET | `/api/qr-code` | Get QR code (will be empty until WhatsApp connects) |
-| POST | `/api/logout` | Logout from WhatsApp |
-| GET | `/api/message-template` | Get message template |
-| PUT | `/api/message-template` | Update message template |
-
-### CI4 PHP Endpoints (Web Routes)
-
-| Method | Endpoint | Action |
-|--------|----------|--------|
-| GET | `/` | Dashboard (Home::index) |
-| GET | `/employees` | Employees (Home::employees) |
-| GET | `/transactions` | Transactions (Home::transactions) |
-| GET | `/payout` | Send Payout (Home::payout) |
-| GET | `/qr` | QR Code (Home::qr) |
-| GET | `/settings` | Message Template (Home::settings) |
-| GET | `/logout` | Logout (Home::logout) |
 
 ## Deployment Notes
 
 ### For cPanel/Shared Hosting (MySQL already there)
 
 1. **Database:** Import `server/database.sql` to your cPanel MySQL
-2. **PHP Application:** Upload all files from the CI4 project (`app/`, `public/`, `writable/`) to `public_html/allied_tajar_ci4/`
-3. **Configure Web Server:** Set `public/` as the document root (or create a virtual host pointing to `public_html/allied_tajar_ci4/public/`)
-4. **Environment:** Create `.env` file with DB credentials
-5. **WhatsApp:** Keep Node.js backend running 24/7 (PM2 recommended) for persistent WhatsApp session
+2. **Backend:** Deploy Node.js app (use cPanel Node.js selector or PM2 on VPS)
+3. **Frontend:** Run `npm run build` in client, upload `dist/` folder to public_html
+4. **WhatsApp:** Keep backend running 24/7 (PM2 recommended) for persistent WhatsApp session
 
 ### PM2 Process Manager (Recommended for Production)
 
@@ -169,14 +167,26 @@ pm2 startup
 pm2 save
 ```
 
-### PHP Development
+## Troubleshooting
 
-Run `php spark serve` locally for development. The app proxies all WhatsApp operations to the Node.js server at `http://localhost:5000`.
+**WhatsApp not connecting?**
+- Delete `server/auth_info_baileys/` folder and restart server
+- Make sure phone has internet
+- Try scanning QR code within 20 seconds
+
+**Database connection failed?**
+- Check `.env` credentials
+- Ensure MySQL is running
+- Verify database `allied_tajar` exists
+
+**CORS errors?**
+- Backend runs on port 5000, frontend on 5173
+- CORS is enabled in Express for all origins
 
 ## Security Notes
 
 - This uses **WhatsApp Web protocol** (not official Business API)
-- Session stored locally in `server/auth_info_baileys/`
+- Session stored locally in `auth_info_baileys/`
 - Never commit this folder to git (add to .gitignore)
 - Use only for internal office automation
 
